@@ -7,6 +7,9 @@
     <Compile Update="Forms\FormKhachHang.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Update="Forms\FormLogin.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="Forms\FormMain.cs">
       <SubType>Form</SubType>
     </Compile>

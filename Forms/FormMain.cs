@@ -10,7 +10,27 @@ namespace Demo.Forms
         {
             InitializeComponent();
             CheckDBConnection();
+            ApplyPermissions();
             WireEvents();
+        }
+
+        private void ApplyPermissions()
+        {
+            // Hiển thị thông tin người đăng nhập
+            lblStatus.Text += $" | Người dùng: {GlobalConfig.Username} ({GlobalConfig.CurrentUserRole})";
+
+            if (GlobalConfig.CurrentUserRole == "ThuNganRole")
+            {
+                // Thu ngân chỉ được dùng Bán hàng và Khách hàng
+                btnTonKho.Enabled = false;
+                btnTonKho.BackColor = Color.Gray;
+                
+                btnSanPham.Enabled = false;
+                btnSanPham.BackColor = Color.Gray;
+
+                btnNhanVien.Enabled = false;
+                btnNhanVien.BackColor = Color.Gray;
+            }
         }
 
         private void CheckDBConnection()

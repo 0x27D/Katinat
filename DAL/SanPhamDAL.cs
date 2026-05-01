@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Demo.Models;
+using System.Data;
 
 namespace Demo.DAL
 {
@@ -10,8 +11,8 @@ namespace Demo.DAL
             var list = new List<SanPham>();
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_SanPham_GetAll", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            using var cmd = new SqlCommand("SELECT * FROM SANPHAM", conn);
+            cmd.CommandType = CommandType.Text;
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
@@ -29,8 +30,8 @@ namespace Demo.DAL
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_SanPham_GetByMa", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            using var cmd = new SqlCommand("SELECT * FROM SANPHAM WHERE MASP = @MaSP", conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MaSP", maSP);
             using var reader = cmd.ExecuteReader();
             if (reader.Read())
@@ -45,26 +46,37 @@ namespace Demo.DAL
             return null;
         }
 
-        public string Add(SanPham sp)
+        public string GenerateMaSP()
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_SanPham_Insert", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
-            // Không truyền @MaSP nữa vì SQL tự sinh
-            cmd.Parameters.AddWithValue("@TenSP", sp.TENSP);
-            cmd.Parameters.AddWithValue("@DonGia", sp.DONGIA);
+            string sql = "SELECT 'SP' + RIGHT('00000000' + CAST(ISNULL((SELECT MAX(CAST(REPLACE(MASP, 'SP', '') AS INT)) FROM SANPHAM), 0) + 1 AS VARCHAR), 8)";
+            using var cmd = new SqlCommand(sql, conn);
+            return cmd.ExecuteScalar()?.ToString() ?? "SP00000001";
+        }
+
+        public string Add(SanPham sp)
+        {
+            string newMaSP = GenerateMaSP();
+            using var conn = DatabaseHelper.GetConnection();
+            conn.Open();
+            using var cmd = new SqlCommand("sp_ThemSanPham", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@MASP", newMaSP);
+            cmd.Parameters.AddWithValue("@TENSP", sp.TENSP);
+            cmd.Parameters.AddWithValue("@DONGIA", sp.DONGIA);
             
-            var result = cmd.ExecuteScalar();
-            return result?.ToString() ?? string.Empty;
+            cmd.ExecuteNonQuery();
+            return newMaSP;
         }
 
         public bool Update(SanPham sp)
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_SanPham_Update", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            string sql = "UPDATE SANPHAM SET TENSP=@TenSP, DONGIA=@DonGia WHERE MASP=@MaSP";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@TenSP", sp.TENSP);
             cmd.Parameters.AddWithValue("@DonGia", sp.DONGIA);
             cmd.Parameters.AddWithValue("@MaSP", sp.MASP);
@@ -75,8 +87,9 @@ namespace Demo.DAL
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_SanPham_Delete", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            string sql = "DELETE FROM SANPHAM WHERE MASP = @MaSP";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MaSP", maSP);
             return cmd.ExecuteNonQuery() > 0;
         }
@@ -85,8 +98,9 @@ namespace Demo.DAL
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_SanPham_Exists", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            string sql = "SELECT COUNT(*) FROM SANPHAM WHERE MASP=@MaSP";
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MaSP", maSP);
             return (int)cmd.ExecuteScalar()! > 0;
         }

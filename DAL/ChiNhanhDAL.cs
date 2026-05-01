@@ -12,9 +12,9 @@ namespace Demo.DAL
             var list = new List<ChiNhanh>();
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            // Tôi sẽ dùng Proc luôn cho đồng bộ
-            using var cmd = new SqlCommand("proc_ChiNhanh_GetAll", conn);
-            cmd.CommandType = CommandType.StoredProcedure;
+            
+            using var cmd = new SqlCommand("SELECT * FROM CHINHANH", conn);
+            cmd.CommandType = CommandType.Text;
             
             using var reader = cmd.ExecuteReader();
             while (reader.Read())

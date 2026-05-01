@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Demo.Models;
+using System.Data;
 
 namespace Demo.DAL
 {
@@ -10,8 +11,8 @@ namespace Demo.DAL
             var list = new List<KhachHang>();
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_KhachHang_GetAll", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            using var cmd = new SqlCommand("SELECT * FROM KHACHHANG", conn);
+            cmd.CommandType = CommandType.Text;
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
@@ -30,8 +31,8 @@ namespace Demo.DAL
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_KhachHang_GetByMa", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            using var cmd = new SqlCommand("SELECT * FROM KHACHHANG WHERE MAKH = @MaKH", conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MaKH", maKH);
             using var reader = cmd.ExecuteReader();
             if (reader.Read())
@@ -47,27 +48,35 @@ namespace Demo.DAL
             return null;
         }
 
-        public string Add(KhachHang kh)
+        public string GenerateMaKH()
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_KhachHang_Insert", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
-            // Không truyền @MaKH nữa vì SQL sẽ tự sinh
-            cmd.Parameters.AddWithValue("@TenKH", kh.TENKH);
-            cmd.Parameters.AddWithValue("@DiemTL", kh.DIEMTL);
-            cmd.Parameters.AddWithValue("@SdtKH", kh.SDTKH);
-            
-            var result = cmd.ExecuteScalar();
-            return result?.ToString() ?? string.Empty; // Trả về mã mới sinh (ví dụ: KH11)
+            string sql = "SELECT 'KH' + RIGHT('000' + CAST(ISNULL((SELECT MAX(CAST(REPLACE(MAKH, 'KH', '') AS INT)) FROM KHACHHANG), 0) + 1 AS VARCHAR), 3)";
+            using var cmd = new SqlCommand(sql, conn);
+            return cmd.ExecuteScalar()?.ToString() ?? "KH001";
+        }
+
+        public string Add(KhachHang kh)
+        {
+            string newMaKH = GenerateMaKH();
+            using var conn = DatabaseHelper.GetConnection();
+            conn.Open();
+            using var cmd = new SqlCommand("sp_ThemKhachHang", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("@MAKH", newMaKH);
+            cmd.Parameters.AddWithValue("@TEN", kh.TENKH);
+            cmd.Parameters.AddWithValue("@SDT", kh.SDTKH);
+            cmd.ExecuteNonQuery();
+            return newMaKH;
         }
 
         public bool Update(KhachHang kh)
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_KhachHang_Update", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            using var cmd = new SqlCommand("UPDATE KHACHHANG SET TENKH=@TenKH, DIEMTL=@DiemTL, SDTKH=@SdtKH WHERE MAKH=@MaKH", conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MaKH", kh.MAKH);
             cmd.Parameters.AddWithValue("@TenKH", kh.TENKH);
             cmd.Parameters.AddWithValue("@DiemTL", kh.DIEMTL);
@@ -89,8 +98,8 @@ namespace Demo.DAL
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_KhachHang_UpdateDiem", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            using var cmd = new SqlCommand("UPDATE KHACHHANG SET DIEMTL = DIEMTL + @DiemCong WHERE MAKH=@MaKH", conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MaKH", maKH);
             cmd.Parameters.AddWithValue("@DiemCong", diemCong);
             return cmd.ExecuteNonQuery() > 0;
@@ -100,8 +109,8 @@ namespace Demo.DAL
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            using var cmd = new SqlCommand("proc_KhachHang_Exists", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            using var cmd = new SqlCommand("SELECT COUNT(*) FROM KHACHHANG WHERE MAKH=@MaKH", conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MaKH", maKH);
             return (int)cmd.ExecuteScalar()! > 0;
         }

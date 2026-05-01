@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Demo.Models;
+using System.Data;
 
 namespace Demo.DAL
 {
@@ -20,6 +21,7 @@ namespace Demo.DAL
             sql += " ORDER BY q.NGAYQL DESC, q.MACN, q.MAHH";
 
             using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             if (maCN != null) cmd.Parameters.AddWithValue("@MACN", maCN);
             if (ngay != null) cmd.Parameters.AddWithValue("@NGAY", ngay.Value.Date);
 
@@ -46,16 +48,28 @@ namespace Demo.DAL
         {
             using var conn = DatabaseHelper.GetConnection();
             conn.Open();
-            // Sử dụng Procedure SP_CapNhatTonKho để xử lý cả Thêm và Sửa
-            using var cmd = new SqlCommand("SP_CapNhatTonKho", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            
+            // Upsert (Cập nhật nếu tồn tại, Thêm nếu chưa)
+            string sql = @"
+                IF EXISTS (SELECT 1 FROM QUANLY WHERE MACN=@MACN AND MAHH=@MAHH AND NGAYQL=@NGAYQL)
+                BEGIN
+                    UPDATE QUANLY 
+                    SET TONDAU=@TONDAU, NHAP=@NHAP, XUAT=@XUAT 
+                    WHERE MACN=@MACN AND MAHH=@MAHH AND NGAYQL=@NGAYQL
+                END
+                ELSE
+                BEGIN
+                    EXEC sp_ThemQuanLyKho @MACN, @MAHH, @NGAYQL, @TONDAU, @NHAP, @XUAT
+                END";
+
+            using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MACN", ql.MACN);
             cmd.Parameters.AddWithValue("@MAHH", ql.MAHH);
             cmd.Parameters.AddWithValue("@NGAYQL", ql.NGAYQL.Date);
             cmd.Parameters.AddWithValue("@TONDAU", ql.TONDAU);
             cmd.Parameters.AddWithValue("@NHAP", ql.NHAP);
             cmd.Parameters.AddWithValue("@XUAT", ql.XUAT);
-            // TONCUOI và CHENHLECH sẽ do Procedure và Trigger tự tính toán
             return cmd.ExecuteNonQuery() > 0;
         }
 
@@ -65,6 +79,7 @@ namespace Demo.DAL
             conn.Open();
             string sql = "DELETE FROM QUANLY WHERE MACN=@MACN AND MAHH=@MAHH AND NGAYQL=@NGAY";
             using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             cmd.Parameters.AddWithValue("@MACN", maCN);
             cmd.Parameters.AddWithValue("@MAHH", maHH);
             cmd.Parameters.AddWithValue("@NGAY", ngay.Date);
@@ -78,6 +93,7 @@ namespace Demo.DAL
             conn.Open();
             string sql = "SELECT MAHH, TENHH, DVT FROM HANGHOA ORDER BY TENHH";
             using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
@@ -98,6 +114,7 @@ namespace Demo.DAL
             conn.Open();
             string sql = "SELECT MACN, TENCN, DCHICN, SDTCN, MANV_QL FROM CHINHANH ORDER BY TENCN";
             using var cmd = new SqlCommand(sql, conn);
+            cmd.CommandType = CommandType.Text;
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
